@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PicklePlay 8-Bit Court Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0e1730; --bg2:#0a1024;
+  --ink:#0a0e1a; --cream:#f4f1de; --lime:#c6f135; --lime2:#9fd41a; --panel:#152244;
+  --coral:#ff5d73; --sky:#4ac4ff; --sun:#ffd23f; --violet:#b98cff;
+  --panel-bg:#1c2b4d; --panel-bg2:#223862; --court-green:#2f7a3d; --court-line:#f4f1de;
+  --muted:#8fa0c9; --shadow:#050815;
+}
+[data-theme="light"]{
+  --bg:#eef2ff; --bg2:#dfe6ff; --ink:#12162a; --cream:#12162a;
+  --panel-bg:#ffffff; --panel-bg2:#eef1ff; --muted:#5a6690; --shadow:#b9c2e6;
+  --court-green:#3fae55; --court-line:#ffffff;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    radial-gradient(circle at 15% 10%, rgba(198,241,53,0.08), transparent 40%),
+    radial-gradient(circle at 85% 90%, rgba(74,196,255,0.10), transparent 40%),
+    repeating-linear-gradient(0deg, var(--bg2) 0px, var(--bg2) 2px, var(--bg) 2px, var(--bg) 4px);
+  color:var(--cream);
+  font-family:'VT323', monospace;
+  font-size:19px;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+.pixel{font-family:'Press Start 2P', monospace;}
+::selection{background:var(--lime); color:var(--ink);}
+button{font-family:'VT323',monospace; cursor:pointer;}
+input,select{font-family:'VT323',monospace;}
+
+/* ===== pixel frame signature element ===== */
+.frame{
+  --cut:8px;
+  background:var(--panel-bg);
+  border:3px solid var(--ink);
+  clip-path: polygon(0 var(--cut), var(--cut) var(--cut), var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--cut), 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--cut)), 0 calc(100% - var(--cut)));
+  box-shadow: 5px 5px 0 var(--shadow);
+  position:relative;
+}
+.frame-sm{--cut:5px; box-shadow:3px 3px 0 var(--shadow);}
+.btn{
+  font-family:'Press Start 2P',monospace;
+  font-size:11px;
+  color:var(--ink);
+  background:var(--lime);
+  border:3px solid var(--ink);
+  padding:10px 14px;
+  clip-path: polygon(0 6px, 6px 6px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 6px), 0 calc(100% - 6px));
+  box-shadow:3px 3px 0 var(--shadow);
+  transition:transform .06s, box-shadow .06s;
+  line-height:1.4;
+  white-space:nowrap;
+}
+.btn:hover{transform:translate(-1px,-1px); box-shadow:4px 4px 0 var(--shadow);}
+.btn:active{transform:translate(2px,2px); box-shadow:0 0 0 var(--shadow);}
+.btn.secondary{background:var(--panel-bg2); color:var(--cream);}
+.btn.danger{background:var(--coral); color:var(--ink);}
+.btn.blue{background:var(--sky); color:var(--ink);}
+.btn.sun{background:var(--sun); color:var(--ink);}
+.btn:disabled{opacity:.35; cursor:not-allowed; transform:none;}
+.btn.small{padding:6px 9px; font-size:9px;}
+
+/* ripple */
+.btn{position:relative; overflow:hidden;}
+.ripple{position:absolute; border-radius:50%; background:rgba(255,255,255,.6); transform:scale(0); animation:rip .5s ease-out; pointer-events:none;}
+@keyframes rip{to{transform:scale(3); opacity:0;}}
+
+/* ===== layout ===== */
+#app{max-width:1400px; margin:0 auto; padding:16px 16px 60px;}
+.hud{
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+  flex-wrap:wrap; padding:14px 18px; margin-bottom:16px;
+}
+.logo{display:flex; align-items:center; gap:10px;}
+.logo .ball{width:28px;height:28px; position:relative; animation:bounce 1.6s infinite ease-in-out;}
+.logo .ball svg{width:100%;height:100%;}
+@keyframes bounce{0%,100%{transform:translateY(0) rotate(0);}50%{transform:translateY(-6px) rotate(20deg);}}
+.logo h1{font-size:16px; margin:0; color:var(--lime); text-shadow:2px 2px 0 var(--shadow); letter-spacing:1px;}
+.logo small{display:block; font-family:'VT323'; font-size:14px; color:var(--muted); letter-spacing:2px; margin-top:2px;}
+.hud-stats{display:flex; gap:10px; flex-wrap:wrap;}
+.chip{
+  font-family:'Press Start 2P'; font-size:9px; padding:8px 10px; background:var(--panel-bg2);
+  border:2px solid var(--ink); clip-path:polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px));
+  display:flex; flex-direction:column; align-items:center; gap:4px; min-width:64px;
+}
+.chip b{color:var(--sun); font-size:12px;}
+.hud-toggles{display:flex; gap:8px;}
+.icon-btn{
+  width:38px;height:38px; display:flex; align-items:center; justify-content:center;
+  background:var(--panel-bg2); border:2px solid var(--ink); font-size:16px;
+  clip-path:polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px));
+}
+
+/* tabs */
+.tabs{display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;}
+.tab{
+  font-family:'Press Start 2P'; font-size:10px; padding:10px 14px; background:var(--panel-bg2); color:var(--muted);
+  border:3px solid var(--ink); clip-path: polygon(0 6px, 6px 6px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 6px), 0 calc(100% - 6px));
+}
+.tab.active{background:var(--lime); color:var(--ink); box-shadow:3px 3px 0 var(--shadow);}
+
+.panel{padding:18px; margin-bottom:18px;}
+.panel h2{font-family:'Press Start 2P'; font-size:13px; color:var(--sun); margin:0 0 14px; text-shadow:2px 2px 0 var(--shadow);}
+.panel h3{font-family:'Press Start 2P'; font-size:11px; color:var(--sky); margin:0 0 10px;}
+.row{display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
+.grow{flex:1; min-width:160px;}
+input[type=text],input[type=number],select{
+  background:var(--bg2); color:var(--cream); border:2px solid var(--ink); padding:9px 10px; font-size:17px; width:100%;
+}
+[data-theme="light"] input, [data-theme="light"] select{background:#fff;}
+label.small{font-size:12px; color:var(--muted); display:block; margin-bottom:4px; font-family:'Press Start 2P'; letter-spacing:0;}
+
+/* dashboard cards */
+.dash{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:18px;}
+.dcard{padding:14px; text-align:center;}
+.dcard .num{font-family:'Press Start 2P'; font-size:22px; color:var(--lime); text-shadow:2px 2px 0 var(--shadow);}
+.dcard .lbl{font-size:14px; color:var(--muted); letter-spacing:1px; margin-top:6px;}
+
+/* courts */
+.courts-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:18px;}
+.court{padding:0; overflow:hidden;}
+.court-head{display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:var(--panel-bg2); border-bottom:3px solid var(--ink);}
+.court-head b{font-family:'Press Start 2P'; font-size:11px; color:var(--sun);}
+.court-body{
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 2px, transparent 2px 40px),
+    var(--court-green);
+  padding:14px; position:relative; min-height:180px;
+  border-bottom:3px solid var(--ink);
+}
+.court-body.flash{animation:flashcourt .6s ease;}
+@keyframes flashcourt{0%,100%{filter:brightness(1);}50%{filter:brightness(1.6);}}
+.net{position:absolute; left:50%; top:10px; bottom:10px; width:0; border-left:4px dashed var(--court-line); opacity:.85;}
+.kitchen{position:absolute; left:8%; right:8%; top:50%; height:0; border-top:2px dashed var(--court-line); opacity:.5;}
+.team-zone{display:flex; flex-direction:column; gap:8px; width:46%; position:relative; z-index:1;}
+.team-zone.a{float:left;}
+.team-zone.b{float:right;}
+.team-label{font-family:'Press Start 2P'; font-size:9px; color:var(--court-line); background:rgba(0,0,0,.35); display:inline-block; padding:3px 6px; margin-bottom:4px;}
+.vs-badge{
+  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:2;
+  font-family:'Press Start 2P'; font-size:12px; color:var(--ink); background:var(--sun);
+  padding:6px 8px; border:2px solid var(--ink);
+}
+.court-foot{padding:10px 12px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;}
+.court-foot .btn.won{background:var(--lime); }
+
+/* player chip */
+.pchip{
+  display:flex; align-items:center; gap:8px; background:var(--panel-bg); border:2px solid var(--ink);
+  padding:6px 8px; cursor:grab; user-select:none; position:relative;
+  animation:slidein .25s ease;
+}
+.pchip.ghost{opacity:.35;}
+@keyframes slidein{from{opacity:0; transform:translateX(-8px);}to{opacity:1; transform:translateX(0);}}
+.avatar{
+  width:30px;height:30px; flex:none; display:flex; align-items:center; justify-content:center;
+  font-family:'Press Start 2P'; font-size:10px; color:var(--ink); background:var(--sun);
+  border:2px solid var(--ink);
+}
+.pchip .pname{font-size:16px; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.pchip .lockmark{font-size:14px;}
+.pchip .streakflame{font-size:13px;}
+
+/* waiting */
+.waiting-wrap{display:flex; flex-wrap:wrap; gap:10px; min-height:50px;}
+.waiting-wrap .pchip{width:150px;}
+.dropzone{outline:2px dashed transparent; transition:outline-color .1s;}
+.dropzone.over{outline-color:var(--sun);}
+
+/* player mgmt list */
+.plist{display:flex; flex-direction:column; gap:8px; max-height:560px; overflow-y:auto; padding-right:4px;}
+.prow{display:flex; align-items:center; gap:10px; padding:8px; background:var(--panel-bg2); border:2px solid var(--ink);}
+.prow input[type=text]{width:auto; flex:1;}
+.prow .stat-mini{font-size:13px; color:var(--muted); white-space:nowrap;}
+
+/* leaderboard */
+table{width:100%; border-collapse:collapse; font-size:16px;}
+th,td{padding:8px 10px; text-align:left; border-bottom:2px solid var(--panel-bg2);}
+th{font-family:'Press Start 2P'; font-size:9px; color:var(--sky); cursor:pointer; user-select:none;}
+tr.rank1 td:first-child::before{content:"🏆 ";}
+tr.rank2 td:first-child::before{content:"🥈 ";}
+tr.rank3 td:first-child::before{content:"🥉 ";}
+tr.rank1{background:rgba(255,210,63,.10);}
+
+/* history */
+.round-card{padding:12px; margin-bottom:12px;}
+.round-card summary{font-family:'Press Start 2P'; font-size:11px; color:var(--sun); cursor:pointer; padding:4px;}
+.hist-court{display:flex; align-items:center; gap:10px; padding:6px 4px; font-size:16px; flex-wrap:wrap;}
+.hist-court .win{color:var(--lime); font-family:'Press Start 2P'; font-size:9px;}
+
+/* toasts */
+#toasts{position:fixed; right:16px; bottom:16px; display:flex; flex-direction:column; gap:8px; z-index:999;}
+.toast{padding:10px 14px; background:var(--ink); color:var(--lime); border:2px solid var(--lime); font-size:15px; animation:toastin .25s ease, toastout .3s ease 2.4s forwards; max-width:280px;}
+@keyframes toastin{from{transform:translateX(30px); opacity:0;}to{transform:translateX(0); opacity:1;}}
+@keyframes toastout{to{transform:translateX(30px); opacity:0;}}
+
+/* confetti */
+#confetti{position:fixed; inset:0; pointer-events:none; z-index:998; overflow:hidden;}
+.confetto{position:absolute; width:8px; height:8px; top:-10px; animation:fall linear forwards;}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg); opacity:.9;}}
+
+/* banner */
+#banner{
+  position:fixed; top:20%; left:50%; transform:translate(-50%,-50%) scale(0); z-index:1000;
+  font-family:'Press Start 2P'; font-size:22px; color:var(--sun); background:var(--ink); padding:20px 28px;
+  border:4px solid var(--sun); text-align:center; text-shadow:2px 2px 0 #000;
+}
+#banner.show{animation:bannerpop 1.6s ease forwards;}
+@keyframes bannerpop{0%{transform:translate(-50%,-50%) scale(0);}15%{transform:translate(-50%,-50%) scale(1.1);}25%{transform:translate(-50%,-50%) scale(1);}85%{opacity:1;}100%{opacity:0; transform:translate(-50%,-50%) scale(1);}}
+
+/* shuffle overlay */
+#shuffleOverlay{position:fixed; inset:0; background:rgba(4,7,18,.88); z-index:997; display:none; align-items:center; justify-content:center; flex-direction:column; gap:16px;}
+#shuffleOverlay.show{display:flex;}
+.shuffle-balls{display:flex; gap:10px;}
+.shuffle-balls span{width:20px;height:20px;background:var(--lime); display:inline-block; animation:shufflebounce .6s infinite ease-in-out;}
+.shuffle-balls span:nth-child(2){animation-delay:.1s; background:var(--sky);}
+.shuffle-balls span:nth-child(3){animation-delay:.2s; background:var(--coral);}
+.shuffle-balls span:nth-child(4){animation-delay:.3s; background:var(--sun);}
+@keyframes shufflebounce{0%,100%{transform:translateY(0);}50%{transform:translateY(-18px);}}
+#shuffleOverlay p{font-family:'Press Start 2P'; color:var(--lime); font-size:12px;}
+
+.badge{font-family:'Press Start 2P'; font-size:8px; padding:3px 6px; border:1px solid var(--ink); margin-left:6px;}
+.badge.leader{background:var(--sun); color:var(--ink);}
+.badge.improve{background:var(--violet); color:var(--ink);}
+
+.empty{text-align:center; padding:40px 10px; color:var(--muted);}
+.empty .pixel{font-size:12px; color:var(--sky); margin-bottom:8px; display:block;}
+
+footer{text-align:center; color:var(--muted); font-size:14px; margin-top:30px;}
+.muted{color:var(--muted);}
+.locked-pairs-list{display:flex; flex-direction:column; gap:6px; margin-top:10px;}
+.lp-row{display:flex; justify-content:space-between; align-items:center; background:var(--panel-bg2); padding:6px 10px; border:2px solid var(--ink); font-size:15px;}
+
+@media(max-width:640px){
+  .team-zone{width:100%; float:none;}
+  .court-body{padding-bottom:50px;}
+  .vs-badge{top:auto; bottom:8px; left:50%;}
+  .hud{padding:10px 12px;}
+  .logo h1{font-size:12px;}
+}
+</style>
+</head>
+<body data-theme="dark">
+<div id="app"></div>
+<div id="toasts"></div>
+<div id="confetti"></div>
+<div id="banner"></div>
+<div id="shuffleOverlay"><div class="shuffle-balls"><span></span><span></span><span></span><span></span></div><p id="shuffleText">SHUFFLING PLAYERS...</p></div>
+
+<script>
+/* ===================== ICONS ===================== */
+const ICON_BALL = `<svg viewBox="0 0 24 24" fill="none"><rect width="24" height="24" fill="none"/><circle cx="12" cy="12" r="10" fill="#c6f135" stroke="#0a0e1a" stroke-width="2"/><circle cx="8" cy="8" r="1.4" fill="#0a0e1a"/><circle cx="16" cy="7" r="1.4" fill="#0a0e1a"/><circle cx="6" cy="15" r="1.4" fill="#0a0e1a"/><circle cx="17" cy="16" r="1.4" fill="#0a0e1a"/><circle cx="12" cy="18" r="1.4" fill="#0a0e1a"/><circle cx="12" cy="12" r="1.4" fill="#0a0e1a"/></svg>`;
+
+/* ===================== STATE ===================== */
+const STORAGE_KEY = 'pickleplay_state_v1';
+let state = null;
+let undoStack = [];
+let dragPlayerId = null;
+let dragFrom = null; // {round:idx, court:idx, team:'A'|'B'} or 'waiting'
+let activeTab = 'play';
+let sortKey = 'wins', sortDir = 'desc';
+let timerInterval = null;
+
+function defaultState(){
+  return {
+    players: [],
+    lockedPairs: [],
+    numCourts: 2,
+    rounds: [],
+    currentRoundIndex: -1,
+    viewRoundIndex: -1,
+    theme: 'dark',
+    soundOn: false,
+    sessionStart: Date.now(),
+  };
+}
+function uid(){ return 'p'+Math.random().toString(36).slice(2,9); }
+
+/* ===================== PERSISTENCE ===================== */
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){ state = JSON.parse(raw); }
+    else { state = defaultState(); }
+  }catch(e){ state = defaultState(); }
+  if(state.viewRoundIndex===undefined) state.viewRoundIndex = state.currentRoundIndex;
+  render();
+}
+let saveTimer=null;
+function persist(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=>{
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch(e){ toast('⚠ could not save session', true); }
+  }, 200);
+}
+function snapshotForUndo(){
+  undoStack.push(JSON.stringify(state));
+  if(undoStack.length>25) undoStack.shift();
+}
+function undo(){
+  if(!undoStack.length){ toast('nothing to undo'); return; }
+  state = JSON.parse(undoStack.pop());
+  persist(); render(); toast('↺ undone');
+}
+
+/* ===================== UTIL ===================== */
+function toast(msg, isWarn){
+  const el = document.createElement('div');
+  el.className='toast';
+  if(isWarn){ el.style.color='#ff5d73'; el.style.borderColor='#ff5d73'; }
+  el.textContent = msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(()=>el.remove(), 2800);
+}
+function beep(freq=440,dur=0.08){
+  if(!state.soundOn) return;
+  try{
+    const ctx = beep._ctx || (beep._ctx = new (window.AudioContext||window.webkitAudioContext)());
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type='square'; o.frequency.value=freq; g.gain.value=0.05;
+    o.connect(g); g.connect(ctx.destination); o.start();
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+dur);
+    o.stop(ctx.currentTime+dur);
+  }catch(e){}
+}
+function confettiBurst(){
+  const colors=['#c6f135','#ff5d73','#4ac4ff','#ffd23f','#b98cff'];
+  const wrap = document.getElementById('confetti');
+  for(let i=0;i<60;i++){
+    const c = document.createElement('div');
+    c.className='confetto';
+    c.style.left = Math.random()*100+'vw';
+    c.style.background = colors[Math.floor(Math.random()*colors.length)];
+    c.style.animationDuration = (1.5+Math.random()*1.5)+'s';
+    c.style.width = c.style.height = (5+Math.random()*6)+'px';
+    wrap.appendChild(c);
+    setTimeout(()=>c.remove(), 3200);
+  }
+}
+function showBanner(text){
+  const b = document.getElementById('banner');
+  b.textContent = text;
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+}
+function initials(name){
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0]||'?')+(parts[1]?.[0]||'')).toUpperCase();
+}
+function player(id){ return state.players.find(p=>p.id===id); }
+function pname(id){ const p=player(id); return p? p.name : '???'; }
+function pairKey(a,b){ return [a,b].sort().join('|'); }
+function lockedPartner(id){
+  const lp = state.lockedPairs.find(pair=>pair.includes(id));
+  return lp ? lp.find(x=>x!==id) : null;
+}
+function fmtTime(ms){
+  const s = Math.floor(ms/1000);
+  const h = String(Math.floor(s/3600)).padStart(2,'0');
+  const m = String(Math.floor((s%3600)/60)).padStart(2,'0');
+  const ss = String(s%60).padStart(2,'0');
+  return `${h}:${m}:${ss}`;
+}
+
+/* ===================== STATS RECOMPUTE ===================== */
+function recomputeStats(){
+  state.players.forEach(p=>{
+    p.wins=0; p.losses=0; p.gamesPlayed=0; p.sessionGames=0;
+    p.courtAppearances=0; p.timesSatOut=0; p.currentStreak=0; p.longestStreak=0;
+  });
+  state.rounds.forEach(round=>{
+    round.courts.forEach(court=>{
+      const four = [...court.teamA, ...court.teamB];
+      four.forEach(id=>{ const p=player(id); if(p) p.courtAppearances++; });
+      if(court.winner){
+        const winners = court.winner==='A'?court.teamA:court.teamB;
+        const losers  = court.winner==='A'?court.teamB:court.teamA;
+        winners.forEach(id=>{
+          const p=player(id); if(!p) return;
+          p.wins++; p.gamesPlayed++; p.sessionGames++;
+          p.currentStreak = (p.currentStreak>=0)? p.currentStreak+1 : 1;
+          p.longestStreak = Math.max(p.longestStreak, p.currentStreak);
+        });
+        losers.forEach(id=>{
+          const p=player(id); if(!p) return;
+          p.losses++; p.gamesPlayed++; p.sessionGames++;
+          p.currentStreak = 0;
+        });
+      }
+    });
+    (round.waiting||[]).forEach(id=>{ const p=player(id); if(p) p.timesSatOut++; });
+  });
+}
+
+/* ===================== PAIR HISTORY (fairness) ===================== */
+function buildPairHistory(){
+  const teammateCount = {}; const opponentCount = {};
+  state.rounds.forEach(round=>{
+    round.courts.forEach(court=>{
+      const tk = pairKey(court.teamA[0], court.teamA[1]);
+      teammateCount[tk] = (teammateCount[tk]||0)+1;
+      const tk2 = pairKey(court.teamB[0], court.teamB[1]);
+      teammateCount[tk2] = (teammateCount[tk2]||0)+1;
+      court.teamA.forEach(a=>court.teamB.forEach(b=>{
+        const ok = pairKey(a,b);
+        opponentCount[ok] = (opponentCount[ok]||0)+1;
+      }));
+    });
+  });
+  return {teammateCount, opponentCount};
+}
+
+/* ===================== RANDOMIZER ===================== */
+function shuffleArr(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+function generateRound(regenSameRound){
+  const activePlayers = state.players.filter(p=>p.active);
+  if(activePlayers.length < 4){ toast('need at least 4 active players', true); return; }
+  const numCourts = Math.max(1, Math.min(state.numCourts, Math.floor(activePlayers.length/4)));
+  const slots = numCourts*4;
+
+  // choose who plays this round, prioritizing those who have sat out most (fair rotation)
+  let pool;
+  if(activePlayers.length <= slots){ pool = activePlayers.slice(); }
+  else{
+    const sorted = shuffleArr(activePlayers).sort((a,b)=> (b.timesSatOut - a.timesSatOut) || (Math.random()-0.5));
+    pool = sorted.slice(0, slots);
+  }
+  const waitingIds = shuffleArr(activePlayers.filter(p=>!pool.includes(p)).map(p=>p.id));
+  const {teammateCount, opponentCount} = buildPairHistory();
+
+  // Step 1: form teams (pairs), respecting locked pairs first
+  let remaining = shuffleArr(pool.map(p=>p.id));
+  const teams = [];
+  // locked pairs where BOTH members are in pool
+  state.lockedPairs.forEach(([a,b])=>{
+    if(remaining.includes(a) && remaining.includes(b)){
+      teams.push([a,b]);
+      remaining = remaining.filter(x=>x!==a && x!==b);
+    }
+  });
+  // pair the rest, minimizing repeat teammate count
+  remaining = shuffleArr(remaining);
+  while(remaining.length>=2){
+    const a = remaining.shift();
+    let bestIdx=0, bestScore=Infinity;
+    remaining.forEach((cand,idx)=>{
+      const score = teammateCount[pairKey(a,cand)]||0;
+      if(score<bestScore){ bestScore=score; bestIdx=idx; }
+    });
+    const b = remaining.splice(bestIdx,1)[0];
+    teams.push([a,b]);
+  }
+  // any leftover single (odd pool) goes to waiting
+  if(remaining.length===1){ waitingIds.unshift(remaining[0]); }
+
+  // Step 2: pair teams into courts, minimizing repeat opponents
+  let teamPool = shuffleArr(teams);
+  const courts = [];
+  while(teamPool.length>=2 && courts.length<numCourts){
+    const t1 = teamPool.shift();
+    let bestIdx=0, bestScore=Infinity;
+    teamPool.forEach((t2,idx)=>{
+      let score=0;
+      t1.forEach(a=>t2.forEach(b=>{ score += opponentCount[pairKey(a,b)]||0; }));
+      if(score<bestScore){ bestScore=score; bestIdx=idx; }
+    });
+    const t2 = teamPool.splice(bestIdx,1)[0];
+    courts.push({court: courts.length+1, teamA:t1, teamB:t2, winner:null});
+  }
+  // any leftover team (odd number of teams) -> its players go to waiting
+  teamPool.forEach(t=> t.forEach(id=>waitingIds.push(id)));
+
+  const roundObj = {id:'r'+Date.now(), courts, waiting: waitingIds};
+
+  if(regenSameRound && state.currentRoundIndex>=0){
+    state.rounds[state.currentRoundIndex] = roundObj;
+  } else {
+    state.rounds.push(roundObj);
+    state.currentRoundIndex = state.rounds.length-1;
+  }
+  state.viewRoundIndex = state.currentRoundIndex;
+  recomputeStats();
+  persist();
+}
+
+/* ===================== ACTIONS ===================== */
+function doGenerate(){
+  snapshotForUndo();
+  const overlay=document.getElementById('shuffleOverlay');
+  document.getElementById('shuffleText').textContent = state.rounds.length? 'DEALING NEXT ROUND...':'SHUFFLING PLAYERS...';
+  overlay.classList.add('show');
+  beep(300);
+  setTimeout(()=>{
+    generateRound(false);
+    overlay.classList.remove('show');
+    render();
+    toast(`🎾 Round ${state.rounds.length} is on!`);
+    beep(660);
+  }, 650);
+}
+function doResetRound(){
+  if(state.currentRoundIndex<0){ toast('no round yet', true); return; }
+  snapshotForUndo();
+  generateRound(true);
+  render();
+  toast('♻ round reshuffled');
+}
+function doResetSession(){
+  if(!confirm('Reset the whole session? Rounds & stats will be cleared. Players and locked pairs stay.')) return;
+  snapshotForUndo();
+  state.rounds=[]; state.currentRoundIndex=-1; state.viewRoundIndex=-1; state.sessionStart=Date.now();
+  recomputeStats(); persist(); render();
+  toast('🔄 session reset');
+}
+function recordWinner(roundIdx, courtIdx, team){
+  snapshotForUndo();
+  state.rounds[roundIdx].courts[courtIdx].winner = team;
+  recomputeStats(); persist(); render();
+  confettiBurst();
+  const court = state.rounds[roundIdx].courts[courtIdx];
+  const winners = (team==='A'?court.teamA:court.teamB).map(pname).join(' & ');
+  showBanner(`${winners}\nWINS!`);
+  beep(880,0.15);
+  document.querySelectorAll(`.court-body[data-r="${roundIdx}"][data-c="${courtIdx}"]`).forEach(el=>{
+    el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'),600);
+  });
+}
+function addPlayer(name){
+  name = name.trim();
+  if(!name) return;
+  snapshotForUndo();
+  state.players.push({
+    id:uid(), name, active:true,
+    wins:0, losses:0, gamesPlayed:0, sessionGames:0, courtAppearances:0, timesSatOut:0,
+    currentStreak:0, longestStreak:0
+  });
+  persist(); render();
+  toast(`+ ${name} joined the roster`);
+}
+function removePlayer(id){
+  if(!confirm(`Remove ${pname(id)}? This removes them from the roster (history stays for stats accuracy).`)) return;
+  snapshotForUndo();
+  state.players = state.players.filter(p=>p.id!==id);
+  state.lockedPairs = state.lockedPairs.filter(pair=>!pair.includes(id));
+  // pull out of any live (uncompleted-round) court/waiting to avoid dangling refs in the CURRENT round only
+  if(state.currentRoundIndex>=0){
+    const r = state.rounds[state.currentRoundIndex];
+    r.waiting = r.waiting.filter(x=>x!==id);
+  }
+  recomputeStats(); persist(); render();
+}
+function renamePlayer(id, name){
+  name=name.trim(); if(!name) return;
+  const p = player(id); if(!p) return;
+  p.name = name; persist(); render();
+}
+function toggleLock(idA, idB){
+  const existing = state.lockedPairs.findIndex(pair=> (pair.includes(idA)&&pair.includes(idB)) );
+  snapshotForUndo();
+  if(existing>=0){ state.lockedPairs.splice(existing,1); toast('🔓 unlocked pair'); }
+  else{
+    state.lockedPairs = state.lockedPairs.filter(pair=>!pair.includes(idA) && !pair.includes(idB));
+    state.lockedPairs.push([idA,idB]);
+    toast('🔒 locked as teammates');
+  }
+  persist(); render();
+}
+
+/* moving players around within current round (manual editing) */
+function locatePlayer(id){
+  if(state.currentRoundIndex<0) return null;
+  const r = state.rounds[state.currentRoundIndex];
+  if(r.waiting.includes(id)) return {zone:'waiting'};
+  for(let ci=0; ci<r.courts.length; ci++){
+    const c = r.courts[ci];
+    if(c.teamA.includes(id)) return {zone:'court', court:ci, team:'A'};
+    if(c.teamB.includes(id)) return {zone:'court', court:ci, team:'B'};
+  }
+  return null;
+}
+function removeFromCurrentSpot(id){
+  const r = state.rounds[state.currentRoundIndex];
+  r.waiting = r.waiting.filter(x=>x!==id);
+  r.courts.forEach(c=>{
+    if(c.teamA.includes(id)){ c.teamA = c.teamA.filter(x=>x!==id); c.winner=null; }
+    if(c.teamB.includes(id)){ c.teamB = c.teamB.filter(x=>x!==id); c.winner=null; }
+  });
+}
+function placePlayer(id, target){
+  // target: {zone:'waiting'} or {zone:'court', court, team}
+  const r = state.rounds[state.currentRoundIndex];
+  if(target.zone==='waiting'){ r.waiting.push(id); return; }
+  const c = r.courts[target.court];
+  const teamArr = target.team==='A'? c.teamA : c.teamB;
+  if(teamArr.length>=2){ toast('that side is full — swap instead', true); return false; }
+  teamArr.push(id);
+  return true;
+}
+function movePlayer(id, target){
+  if(state.currentRoundIndex<0) return;
+  snapshotForUndo();
+  const from = locatePlayer(id);
+  if(!from){ undoStack.pop(); return; }
+  // if target court+team already has 2 players, swap with the first occupant
+  const r = state.rounds[state.currentRoundIndex];
+  if(target.zone==='court'){
+    const c = r.courts[target.court];
+    const teamArr = target.team==='A'? c.teamA : c.teamB;
+    if(teamArr.length>=2 && !teamArr.includes(id)){
+      const otherId = teamArr[0];
+      removeFromCurrentSpot(id);
+      removeFromCurrentSpot(otherId);
+      placePlayer(id, target);
+      placePlayer(otherId, from.zone==='waiting'? {zone:'waiting'} : {zone:'court', court:from.court, team:from.team});
+      recomputeStats(); persist(); render();
+      toast('🔁 swapped');
+      return;
+    }
+  }
+  removeFromCurrentSpot(id);
+  const ok = placePlayer(id, target);
+  if(ok===false){ // revert
+    placePlayer(id, from.zone==='waiting'? {zone:'waiting'}: {zone:'court', court:from.court, team:from.team});
+  }
+  recomputeStats(); persist(); render();
+}
+
+/* round history controls */
+function deleteRound(idx){
+  if(!confirm(`Delete Round ${idx+1}? All stats will recalculate.`)) return;
+  snapshotForUndo();
+  state.rounds.splice(idx,1);
+  if(state.currentRoundIndex===idx) state.currentRoundIndex = state.rounds.length-1;
+  else if(state.currentRoundIndex>idx) state.currentRoundIndex--;
+  if(state.viewRoundIndex===idx) state.viewRoundIndex = state.rounds.length-1;
+  else if(state.viewRoundIndex>idx) state.viewRoundIndex--;
+  recomputeStats(); persist(); render();
+  toast('🗑 round deleted, stats recalculated');
+}
+
+/* export / import */
+function exportCSV(){
+  const rows = [['Name','Wins','Losses','Games Played','Win %','Current Streak','Longest Streak','Court Appearances','Times Sat Out']];
+  state.players.forEach(p=>{
+    const wp = p.gamesPlayed? ((p.wins/p.gamesPlayed)*100).toFixed(1):'0.0';
+    rows.push([p.name,p.wins,p.losses,p.gamesPlayed,wp,p.currentStreak,p.longestStreak,p.courtAppearances,p.timesSatOut]);
+  });
+  const csv = rows.map(r=>r.join(',')).join('\n');
+  downloadBlob(csv,'pickleplay_stats.csv','text/csv');
+  toast('📄 stats exported as CSV');
+}
+function exportSession(){
+  downloadBlob(JSON.stringify(state,null,2), 'pickleplay_session.json','application/json');
+  toast('💾 session exported');
+}
+function importSession(file){
+  const reader = new FileReader();
+  reader.onload = e=>{
+    try{
+      const data = JSON.parse(e.target.result);
+      if(!data.players) throw new Error('bad file');
+      snapshotForUndo();
+      state = data;
+      if(state.viewRoundIndex===undefined) state.viewRoundIndex = state.currentRoundIndex;
+      recomputeStats(); persist(); render();
+      toast('📥 session imported');
+    }catch(err){ toast('⚠ could not read that file', true); }
+  };
+  reader.readAsText(file);
+}
+function downloadBlob(content,filename,type){
+  const blob = new Blob([content],{type});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 1000);
+}
+function exportLeaderboardPNG(){
+  const ranked = rankedPlayers();
+  const w=560, rowH=34, headH=70, h=headH+rowH*Math.min(ranked.length,15)+20;
+  const canvas = document.createElement('canvas'); canvas.width=w; canvas.height=h;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle='#0e1730'; ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#ffd23f'; ctx.font='bold 22px monospace'; ctx.fillText('🏆 PICKLEPLAY LEADERBOARD', 16, 34);
+  ctx.fillStyle='#8fa0c9'; ctx.font='13px monospace'; ctx.fillText(new Date().toLocaleString(), 16, 54);
+  ctx.font='14px monospace';
+  ranked.slice(0,15).forEach((p,i)=>{
+    const y = headH + i*rowH + 20;
+    ctx.fillStyle = i===0?'#ffd23f':i<3?'#c6f135':'#f4f1de';
+    const wp = p.gamesPlayed? ((p.wins/p.gamesPlayed)*100).toFixed(0):'0';
+    ctx.fillText(`${i+1}. ${p.name}`, 16, y);
+    ctx.fillText(`${p.wins}W - ${p.losses}L (${wp}%)`, w-190, y);
+  });
+  canvas.toBlob(blob=>{
+    const url = URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download='pickleplay_leaderboard.png'; a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+  toast('🖼 leaderboard image saved');
+}
+
+/* ===================== DERIVED ===================== */
+function rankedPlayers(){
+  const arr = state.players.slice();
+  arr.sort((a,b)=>{
+    const val = k=> k==='winPct' ? (a.gamesPlayed? a.wins/a.gamesPlayed:0) : a[k];
+    let av,bv;
+    if(sortKey==='winPct'){ av = a.gamesPlayed? a.wins/a.gamesPlayed:0; bv = b.gamesPlayed? b.wins/b.gamesPlayed:0; }
+    else { av=a[sortKey]; bv=b[sortKey]; }
+    return sortDir==='desc' ? bv-av : av-bv;
+  });
+  return arr;
+}
+
+/* ===================== RENDER ===================== */
+function render(){
+  document.body.setAttribute('data-theme', state.theme);
+  const app = document.getElementById('app');
+  const totalGames = state.rounds.reduce((s,r)=>s+r.courts.filter(c=>c.winner).length,0);
+  const waitingCount = state.currentRoundIndex>=0 ? state.rounds[state.currentRoundIndex].waiting.length : 0;
+  const leader = (function(){ const a=state.players.filter(p=>p.gamesPlayed>0); a.sort((x,y)=>y.wins-x.wins); return a[0]; })();
+
+  app.innerHTML = `
+  <div class="hud frame">
+    <div class="logo">
+      <div class="ball">${ICON_BALL}</div>
+      <div><h1 class="pixel">PICKLEPLAY</h1><small>8-BIT OPEN PLAY MANAGER</small></div>
+    </div>
+    <div class="hud-stats">
+      <div class="chip"><b>${state.players.length}</b>PLAYERS</div>
+      <div class="chip"><b>${state.rounds.length}</b>ROUNDS</div>
+      <div class="chip"><b>${waitingCount}</b>WAITING</div>
+      <div class="chip"><b id="sessionTimer">${fmtTime(Date.now()-state.sessionStart)}</b>SESSION</div>
+    </div>
+    <div class="hud-toggles">
+      <button class="icon-btn" data-action="toggleTheme" title="Toggle theme">${state.theme==='dark'?'☀️':'🌙'}</button>
+      <button class="icon-btn" data-action="toggleSound" title="Toggle sound">${state.soundOn?'🔊':'🔈'}</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    ${tabBtn('play','🎾 PLAY')}
+    ${tabBtn('players','👥 PLAYERS')}
+    ${tabBtn('leaderboard','🏆 LEADERBOARD')}
+    ${tabBtn('history','📜 HISTORY')}
+    ${tabBtn('settings','⚙ SETTINGS')}
+  </div>
+
+  ${activeTab==='play' ? renderPlay(leader) : ''}
+  ${activeTab==='players' ? renderPlayers() : ''}
+  ${activeTab==='leaderboard' ? renderLeaderboard() : ''}
+  ${activeTab==='history' ? renderHistory() : ''}
+  ${activeTab==='settings' ? renderSettings() : ''}
+
+  <footer>made for open play &middot; press <b>G</b> to generate, <b>U</b> to undo</footer>
+  `;
+  attachEvents();
+}
+function tabBtn(key,label){
+  return `<button class="tab ${activeTab===key?'active':''}" data-action="tab" data-tab="${key}">${label}</button>`;
+}
+
+function renderPlay(leader){
+  const dash = `
+  <div class="dash">
+    <div class="dcard frame-sm frame"><div class="num">${state.players.length}</div><div class="lbl">TOTAL PLAYERS</div></div>
+    <div class="dcard frame-sm frame"><div class="num">${state.rounds.reduce((s,r)=>s+r.courts.filter(c=>c.winner).length,0)}</div><div class="lbl">GAMES PLAYED</div></div>
+    <div class="dcard frame-sm frame"><div class="num">${state.rounds.length}</div><div class="lbl">ROUNDS DONE</div></div>
+    <div class="dcard frame-sm frame"><div class="num">${state.currentRoundIndex>=0? state.rounds[state.currentRoundIndex].waiting.length : state.players.length}</div><div class="lbl">WAITING NOW</div></div>
+    <div class="dcard frame-sm frame"><div class="num" style="font-size:14px;">${leader? leader.name : '—'}</div><div class="lbl">CURRENT LEADER</div></div>
+    <div class="dcard frame-sm frame"><div class="num">${Math.max(0,...state.players.map(p=>p.longestStreak),0)}</div><div class="lbl">LONGEST STREAK</div></div>
+  </div>`;
+
+  const controls = `
+  <div class="panel frame row">
+    <button class="btn" data-action="generate">${state.rounds.length? '🎲 NEXT ROUND':'🎲 GENERATE MATCHES'}</button>
+    <button class="btn secondary" data-action="resetRound" ${state.currentRoundIndex<0?'disabled':''}>♻ RESET ROUND</button>
+    <button class="btn danger" data-action="resetSession">🗑 RESET SESSION</button>
+    <button class="btn secondary" data-action="undo">↺ UNDO</button>
+    <span class="grow"></span>
+    <select id="numCourtsSel" data-action="setCourts">
+      ${[1,2,3,4,5,6,7,8].map(n=>`<option value="${n}" ${state.numCourts===n?'selected':''}>${n} court${n>1?'s':''}</option>`).join('')}
+    </select>
+  </div>`;
+
+  if(state.currentRoundIndex<0){
+    return dash + controls + `<div class="panel frame empty">
+      <span class="pixel">NO MATCHES YET</span>
+      Add players in the PLAYERS tab, then press GENERATE MATCHES to deal the first round.
+    </div>`;
+  }
+
+  const round = state.rounds[state.currentRoundIndex];
+  const courts = round.courts.map((c,ci)=>renderCourt(c,ci,state.currentRoundIndex)).join('');
+  const waiting = round.waiting.map(id=>renderChip(id,'waiting')).join('') || `<span class="muted">everyone is playing 🎉</span>`;
+
+  return dash + controls + `
+  <div class="panel frame">
+    <h2 class="pixel">ROUND ${state.currentRoundIndex+1}</h2>
+    <div class="courts-grid">${courts}</div>
+  </div>
+  <div class="panel frame">
+    <h3>⏳ WAITING AREA</h3>
+    <div class="waiting-wrap dropzone" data-zone="waiting">${waiting}</div>
+  </div>`;
+}
+
+function renderCourt(c, ci, ridx){
+  const done = !!c.winner;
+  return `
+  <div class="court frame">
+    <div class="court-head"><b>COURT ${c.court}</b>${done?`<span class="badge leader">FINAL</span>`:''}</div>
+    <div class="court-body dropzone" data-zone="court" data-court="${ci}" data-r="${ridx}" data-c="${ci}">
+      <div class="net"></div><div class="kitchen"></div>
+      <div class="team-zone a dropzone" data-zone="court" data-court="${ci}" data-team="A">
+        <span class="team-label">TEAM A</span>
+        ${c.teamA.map(id=>renderChip(id,'court',ci,'A')).join('') || emptySlot('A',ci)}
+      </div>
+      <div class="team-zone b dropzone" data-zone="court" data-court="${ci}" data-team="B">
+        <span class="team-label">TEAM B</span>
+        ${c.teamB.map(id=>renderChip(id,'court',ci,'B')).join('') || emptySlot('B',ci)}
+      </div>
+      <div class="vs-badge">VS</div>
+      <div style="clear:both"></div>
+    </div>
+    <div class="court-foot">
+      <button class="btn ${c.winner==='A'?'won':'secondary'} small" data-action="win" data-r="${ridx}" data-c="${ci}" data-team="A" ${c.teamA.length<2||c.teamB.length<2?'disabled':''}>TEAM A WINS</button>
+      <button class="btn ${c.winner==='B'?'won':'secondary'} small" data-action="win" data-r="${ridx}" data-c="${ci}" data-team="B" ${c.teamA.length<2||c.teamB.length<2?'disabled':''}>TEAM B WINS</button>
+    </div>
+  </div>`;
+}
+function emptySlot(team,ci){
+  return `<div class="pchip ghost" style="justify-content:center;opacity:.5;">drop here</div>`;
+}
+function renderChip(id, zone, court, team){
+  const p = player(id);
+  if(!p) return '';
+  const locked = lockedPartner(id);
+  const streak = p.currentStreak>=2 ? `<span class="streakflame">🔥${p.currentStreak}</span>` : '';
+  return `<div class="pchip" draggable="true" data-pid="${id}" data-zone="${zone}" data-court="${court!==undefined?court:''}" data-team="${team||''}">
+    <div class="avatar">${initials(p.name)}</div>
+    <span class="pname">${escapeHtml(p.name)}</span>
+    ${locked?`<span class="lockmark" title="locked with ${escapeHtml(pname(locked))}">🔒</span>`:''}
+    ${streak}
+  </div>`;
+}
+function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function renderPlayers(){
+  const lockedRows = state.lockedPairs.map(([a,b])=>`
+    <div class="lp-row"><span>🔒 ${escapeHtml(pname(a))} &amp; ${escapeHtml(pname(b))}</span>
+    <button class="btn small danger" data-action="unlock" data-a="${a}" data-b="${b}">UNLOCK</button></div>`).join('') || `<span class="muted">no locked pairs yet</span>`;
+
+  const rows = state.players.map(p=>`
+    <div class="prow">
+      <div class="avatar">${initials(p.name)}</div>
+      <input type="text" value="${escapeHtml(p.name)}" data-action="rename" data-pid="${p.id}">
+      <span class="stat-mini">${p.wins}W-${p.losses}L</span>
+      <label class="stat-mini" style="display:flex;align-items:center;gap:4px;"><input type="checkbox" data-action="toggleActive" data-pid="${p.id}" ${p.active?'checked':''}> active</label>
+      <button class="btn small ${lockedPartner(p.id)?'sun':'secondary'}" data-action="pickLock" data-pid="${p.id}">🔒 LOCK</button>
+      <button class="btn small danger" data-action="remove" data-pid="${p.id}">✕</button>
+    </div>`).join('') || `<div class="empty"><span class="pixel">NO PLAYERS YET</span>Add your first player below to start a session.</div>`;
+
+  return `
+  <div class="panel frame">
+    <h2 class="pixel">PLAYER ROSTER</h2>
+    <div class="row" style="margin-bottom:14px;">
+      <input type="text" id="newPlayerName" class="grow" placeholder="Player name..." maxlength="30">
+      <button class="btn" data-action="addPlayer">+ ADD PLAYER</button>
+      <input type="text" id="searchPlayers" class="grow" placeholder="🔎 search players..." oninput="window.__search(this.value)">
+    </div>
+    <div class="plist" id="plist">${rows}</div>
+  </div>
+  <div class="panel frame">
+    <h3>🔒 LOCKED TEAMMATE PAIRS</h3>
+    <p class="muted" style="font-size:14px;">Click LOCK on two different players (one after another) to pair them as permanent teammates.</p>
+    <div class="locked-pairs-list">${lockedRows}</div>
+  </div>`;
+}
+let pendingLockId = null;
+window.__search = function(q){
+  q = q.toLowerCase();
+  document.querySelectorAll('#plist .prow').forEach(row=>{
+    const name = row.querySelector('input[data-action=rename]').value.toLowerCase();
+    row.style.display = name.includes(q) ? '' : 'none';
+  });
+};
+
+function renderLeaderboard(){
+  const ranked = rankedPlayers();
+  const mostImproved = (function(){
+    const a = state.players.filter(p=>p.gamesPlayed>=2);
+    a.sort((x,y)=>y.currentStreak-x.currentStreak);
+    return a[0];
+  })();
+  const rows = ranked.map((p,i)=>{
+    const wp = p.gamesPlayed? ((p.wins/p.gamesPlayed)*100).toFixed(1):'0.0';
+    const cls = i===0?'rank1':i===1?'rank2':i===2?'rank3':'';
+    return `<tr class="${cls}">
+      <td>${escapeHtml(p.name)} ${leader_badges(p,i,mostImproved)}</td>
+      <td>${p.wins}</td><td>${p.losses}</td><td>${p.gamesPlayed}</td>
+      <td>${wp}%</td><td>${p.currentStreak>0?'🔥'+p.currentStreak:'-'}</td><td>${p.longestStreak}</td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="7" class="muted">no players yet</td></tr>`;
+
+  return `
+  <div class="panel frame">
+    <div class="row" style="justify-content:space-between;">
+      <h2 class="pixel">🏆 LEADERBOARD</h2>
+      <div class="row">
+        <button class="btn small blue" data-action="exportCSV">CSV</button>
+        <button class="btn small sun" data-action="exportPNG">PNG</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto;">
+    <table>
+      <thead><tr>
+        <th data-action="sort" data-key="name">PLAYER</th>
+        <th data-action="sort" data-key="wins">WINS</th>
+        <th data-action="sort" data-key="losses">LOSSES</th>
+        <th data-action="sort" data-key="gamesPlayed">GAMES</th>
+        <th data-action="sort" data-key="winPct">WIN %</th>
+        <th data-action="sort" data-key="currentStreak">STREAK</th>
+        <th data-action="sort" data-key="longestStreak">BEST STREAK</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    </div>
+  </div>`;
+}
+function leader_badges(p,i,mostImproved){
+  let b='';
+  if(i===0 && p.gamesPlayed>0) b+=`<span class="badge leader">LEADER</span>`;
+  if(mostImproved && p.id===mostImproved.id && p.currentStreak>=2) b+=`<span class="badge improve">HOT 🔥</span>`;
+  return b;
+}
+
+function renderHistory(){
+  if(!state.rounds.length) return `<div class="panel frame empty"><span class="pixel">NO ROUNDS YET</span>Your match history will show up here.</div>`;
+  const cards = state.rounds.map((r,ri)=>{
+    const courts = r.courts.map(c=>{
+      const aNames = c.teamA.map(pname).join(' &amp; ');
+      const bNames = c.teamB.map(pname).join(' &amp; ');
+      let line;
+      if(c.winner==='A') line = `<span class="win">${aNames}</span> defeated ${bNames}`;
+      else if(c.winner==='B') line = `<span class="win">${bNames}</span> defeated ${aNames}`;
+      else line = `${aNames} <span class="muted">vs</span> ${bNames} <span class="muted">(not recorded)</span>`;
+      return `<div class="hist-court">🏟 Court ${c.court}: ${line}</div>`;
+    }).join('');
+    const waiting = r.waiting.length? `<div class="hist-court muted">⏳ Sitting out: ${r.waiting.map(pname).join(', ')}</div>` : '';
+    return `<details class="round-card frame" ${ri===state.rounds.length-1?'open':''}>
+      <summary>ROUND ${ri+1} <button class="btn small danger" style="float:right;" data-action="deleteRound" data-idx="${ri}">DELETE</button></summary>
+      ${courts}${waiting}
+    </details>`;
+  }).reverse().join('');
+  return `<div class="panel frame"><h2 class="pixel">📜 ROUND HISTORY</h2></div>${cards}`;
+}
+
+function renderSettings(){
+  return `
+  <div class="panel frame">
+    <h2 class="pixel">⚙ SETTINGS</h2>
+    <div class="row" style="margin-bottom:14px;">
+      <div class="frame-sm frame" style="padding:12px;flex:1;min-width:220px;">
+        <label class="small">THEME</label>
+        <button class="btn secondary" data-action="toggleTheme">${state.theme==='dark'?'☀ SWITCH TO LIGHT':'🌙 SWITCH TO DARK'}</button>
+      </div>
+      <div class="frame-sm frame" style="padding:12px;flex:1;min-width:220px;">
+        <label class="small">SOUND EFFECTS</label>
+        <button class="btn secondary" data-action="toggleSound">${state.soundOn?'🔊 ON':'🔈 OFF'}</button>
+      </div>
+      <div class="frame-sm frame" style="padding:12px;flex:1;min-width:220px;">
+        <label class="small">COURTS</label>
+        <select data-action="setCourts">${[1,2,3,4,5,6,7,8].map(n=>`<option value="${n}" ${state.numCourts===n?'selected':''}>${n} court${n>1?'s':''}</option>`).join('')}</select>
+      </div>
+    </div>
+    <h3>💾 DATA</h3>
+    <div class="row">
+      <button class="btn" data-action="saveSession">SAVE SESSION</button>
+      <button class="btn secondary" data-action="loadSession">LOAD SESSION</button>
+      <button class="btn blue" data-action="exportSession">EXPORT SESSION (JSON)</button>
+      <label class="btn secondary" style="position:relative;">IMPORT SESSION
+        <input type="file" accept="application/json" style="position:absolute;inset:0;opacity:0;cursor:pointer;" data-action="importSession">
+      </label>
+      <button class="btn blue" data-action="exportCSV">EXPORT CSV</button>
+      <button class="btn sun" data-action="exportPNG">EXPORT LEADERBOARD PNG</button>
+    </div>
+  </div>`;
+}
+
+/* ===================== EVENTS ===================== */
+function attachEvents(){
+  document.querySelectorAll('[data-action]').forEach(el=>{
+    const action = el.getAttribute('data-action');
+    if(['tab','generate','resetRound','resetSession','undo','toggleTheme','toggleSound','win','remove','pickLock','unlock','deleteRound','exportCSV','exportPNG','exportSession','saveSession','loadSession','addPlayer','sort'].includes(action)){
+      el.addEventListener('click', onClickAction);
+    }
+  });
+  document.querySelectorAll('input[data-action=rename]').forEach(el=>{
+    el.addEventListener('change', e=> renamePlayer(el.dataset.pid, el.value));
+  });
+  document.querySelectorAll('input[data-action=toggleActive]').forEach(el=>{
+    el.addEventListener('change', e=>{ const p=player(el.dataset.pid); p.active=el.checked; persist(); });
+  });
+  document.querySelectorAll('select[data-action=setCourts]').forEach(el=>{
+    el.addEventListener('change', e=>{ state.numCourts = parseInt(el.value); persist(); toast(`courts set to ${el.value}`); });
+  });
+  document.querySelectorAll('input[data-action=importSession]').forEach(el=>{
+    el.addEventListener('change', e=>{ if(el.files[0]) importSession(el.files[0]); });
+  });
+  const npn = document.getElementById('newPlayerName');
+  if(npn) npn.addEventListener('keydown', e=>{ if(e.key==='Enter'){ addPlayer(npn.value); npn.value=''; } });
+
+  // drag and drop
+  document.querySelectorAll('.pchip[draggable=true]').forEach(el=>{
+    el.addEventListener('dragstart', e=>{ dragPlayerId = el.dataset.pid; e.dataTransfer.effectAllowed='move'; setTimeout(()=>el.classList.add('ghost'),0); });
+    el.addEventListener('dragend', e=>{ el.classList.remove('ghost'); dragPlayerId=null; document.querySelectorAll('.dropzone.over').forEach(z=>z.classList.remove('over')); });
+    el.addEventListener('click', e=>{
+      // mobile-friendly: tap chip to "pick up" then tap a dropzone
+      if(window.__picked === el.dataset.pid){ window.__picked=null; el.style.outline=''; return; }
+      document.querySelectorAll('.pchip').forEach(c=>c.style.outline='');
+      window.__picked = el.dataset.pid; el.style.outline='2px solid var(--sun)';
+      toast('picked up — tap a court side or waiting area to place');
+    });
+  });
+  document.querySelectorAll('.dropzone').forEach(zone=>{
+    zone.addEventListener('dragover', e=>{ e.preventDefault(); zone.classList.add('over'); });
+    zone.addEventListener('dragleave', e=> zone.classList.remove('over'));
+    zone.addEventListener('drop', e=>{
+      e.preventDefault(); zone.classList.remove('over');
+      if(!dragPlayerId) return;
+      handleDrop(dragPlayerId, zone);
+      dragPlayerId=null;
+    });
+    zone.addEventListener('click', e=>{
+      if(e.target.closest('.pchip')) return; // handled by chip click
+      if(window.__picked){ handleDrop(window.__picked, zone); window.__picked=null; document.querySelectorAll('.pchip').forEach(c=>c.style.outline=''); }
+    });
+  });
+}
+function handleDrop(pid, zone){
+  const dzZone = zone.dataset.zone;
+  if(dzZone==='waiting'){ movePlayer(pid, {zone:'waiting'}); }
+  else if(dzZone==='court'){
+    const team = zone.dataset.team;
+    if(!team) return;
+    movePlayer(pid, {zone:'court', court: parseInt(zone.dataset.court), team});
+  }
+}
+function onClickAction(e){
+  const el = e.currentTarget;
+  const action = el.getAttribute('data-action');
+  // button ripple
+  if(el.classList.contains('btn')){
+    const r = document.createElement('span'); r.className='ripple';
+    const rect = el.getBoundingClientRect();
+    r.style.left=(e.clientX-rect.left)+'px'; r.style.top=(e.clientY-rect.top)+'px';
+    el.appendChild(r); setTimeout(()=>r.remove(),500);
+  }
+  beep(500,0.04);
+  switch(action){
+    case 'tab': activeTab = el.dataset.tab; render(); break;
+    case 'generate': doGenerate(); break;
+    case 'resetRound': doResetRound(); break;
+    case 'resetSession': doResetSession(); break;
+    case 'undo': undo(); break;
+    case 'toggleTheme': state.theme = state.theme==='dark'?'light':'dark'; persist(); render(); break;
+    case 'toggleSound': state.soundOn = !state.soundOn; persist(); render(); break;
+    case 'win': recordWinner(parseInt(el.dataset.r), parseInt(el.dataset.c), el.dataset.team); break;
+    case 'remove': removePlayer(el.dataset.pid); break;
+    case 'pickLock':
+      if(pendingLockId && pendingLockId!==el.dataset.pid){ toggleLock(pendingLockId, el.dataset.pid); pendingLockId=null; }
+      else{ pendingLockId = el.dataset.pid; toast('now click LOCK on their teammate'); }
+      break;
+    case 'unlock': toggleLock(el.dataset.a, el.dataset.b); break;
+    case 'deleteRound': deleteRound(parseInt(el.dataset.idx)); break;
+    case 'exportCSV': exportCSV(); break;
+    case 'exportPNG': exportLeaderboardPNG(); break;
+    case 'exportSession': exportSession(); break;
+    case 'saveSession': persist(); toast('💾 session saved'); break;
+    case 'loadSession': loadState(); toast('📂 session reloaded'); break;
+    case 'addPlayer': { const inp=document.getElementById('newPlayerName'); addPlayer(inp.value); inp.value=''; inp.focus(); break; }
+    case 'sort': {
+      const key = el.dataset.key;
+      if(sortKey===key) sortDir = sortDir==='desc'?'asc':'desc'; else { sortKey=key; sortDir='desc'; }
+      render(); break;
+    }
+  }
+}
+
+/* keyboard shortcuts */
+document.addEventListener('keydown', e=>{
+  if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)) return;
+  if(e.key==='g' || e.key==='G') doGenerate();
+  if(e.key==='u' || e.key==='U') undo();
+});
+
+/* session timer tick */
+setInterval(()=>{
+  const el = document.getElementById('sessionTimer');
+  if(el && state) el.textContent = fmtTime(Date.now()-state.sessionStart);
+},1000);
+
+/* ===================== INIT ===================== */
+loadState();
+</script>
+</body>
+</html>
